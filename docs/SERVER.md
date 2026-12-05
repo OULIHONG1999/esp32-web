@@ -135,7 +135,7 @@ docker run --rm --privileged --pid=host --net=host fw-container:test \
 |---|---|
 | 用途 | 个人 AI 资产目录（文档/约定/模板/工具的集中存放与迭代，零依赖标准库服务端 + Git 裸仓库版本管理） |
 | 服务 | `~/agent-assets-app/bin/assets_server.py`，Python 绑 `127.0.0.1:8766`，`--public-read`（读公开、写要 token） |
-| 真源 | `~/agent-assets.git`（裸仓库，3 条目/3 标签，自带 `.gitattributes`） |
+| 真源 | `~/agent-assets.git`（裸仓库，7 条目，自带 `.gitattributes`；每个条目发布一个 `<id>@<version>` 标签） |
 | 入口 | **`/assets/` 前缀** → proxy 去前缀到 8766；智能体说明书 `/assets/llms.txt`（免 token） |
 | nginx | `firmware-server.conf`（IP 443）内插入 `/assets/` location，备份 `.conf.bak-before-agent-assets`；域名 443 另在 `www.qianbaii.cn.conf` 追加 server 块，备份 `.conf.bak-before-letsencrypt`。两者都带 `X-Forwarded-Prefix /assets`，让服务端自描述注入正确 base |
 | HTTPS | **推荐 `https://qianbaii.cn/assets/llms.txt`**：Let's Encrypt 正式证书（`qianbaii.cn` + `www.qianbaii.cn`，到期 2027-03-05），HTTP-01 webroot `/www/wwwroot/www.qianbaii.cn`；certbot timer 自动续期 + deploy hook reload nginx，`certbot renew --dry-run` 通过。IP `https://175.178.156.231/...` 仍自签，仅回退 |
