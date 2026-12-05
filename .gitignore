@@ -26,3 +26,7 @@ tools/balance_gateway/config.json
 tools/balance_gateway/session.json
 __pycache__/
 *.py[cod]
+
+# 本机专属记录（含真实服务器地址与运维细节，严禁入库；纪律见 PROGRESS.md）
+/本机构建记录.md
+/docs/progress/plan-8787-port-lockdown.md

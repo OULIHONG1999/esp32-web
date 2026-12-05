@@ -2,7 +2,7 @@
 
 > 本文件是**活的进度总览**：每次有意义的推进后更新这里的「当前状态」「验收」「下一步」。
 > 新接手的 AI/工程师请先读本文，再读 `AGENTS.md`。
-> 最后更新：2026-10-25（**balance_gateway 收编**进 `tools/balance_gateway/`，详见 changelog）；此前 2026-10-18（**文档拆分**：PROGRESS 瘦身为总分入口；历史/决策/结构拆入 `docs/progress/`——变更日志 `changelog.md`、关键决策与坑 `decisions.md`、代码结构 `structure.md`）
+> 最后更新：2026-12-05（**firmware-server 容器化**：systemd → Docker，零数据迁移；未改代码故未跑 test/build；详见 changelog 与 `docs/SERVER.md` 2026-12-05 快照）；此前 2026-10-25（**balance_gateway 收编**进 `tools/balance_gateway/`）；再此前 2026-10-18（**文档拆分**：PROGRESS 瘦身为总分入口；历史/决策/结构拆入 `docs/progress/`——变更日志 `changelog.md`、关键决策与坑 `decisions.md`、代码结构 `structure.md`）
 
 ## 一句话
 
