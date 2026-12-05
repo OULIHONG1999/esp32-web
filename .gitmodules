@@ -1,0 +1,3 @@
+[submodule "vendor/agent-assets"]
+	path = vendor/agent-assets
+	url = https://github.com/OULIHONG1999/agent-assets.git

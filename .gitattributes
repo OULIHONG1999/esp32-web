@@ -1,0 +1,2 @@
+# 保持 .gitmodules 字节不变（Windows 上避免 LF→CRLF 造成无意义 diff）
+.gitmodules -text

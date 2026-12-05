@@ -19,6 +19,7 @@
 | **设备端接入（设备在另一台电脑）** | `docs/DEVICE-OTA.md`（设备端唯一入口）· `tools/device-sim/`（模拟器，无硬件可联调） |
 | **余额网关（MiMo 控制台 → /summary）** | `tools/balance_gateway/README.md`（自包含，未挂公网；`config.json`/`session.json` 已 gitignore） |
 | 部署 / 运维 | `docs/DEPLOY.md`（含本机快速路径）+ `docs/docs/SERVER.md` |
+| **个人 AI 资产目录（submodule）** | `vendor/agent-assets/`（私有仓库 `OULIHONG1999/agent-assets`，README 是使用入口 / DEVELOP.md 是开发手册；**私有子模块需授权才能克隆**） |
 | 为什么选这条路线 | `docs/research/esp32-web-flash/REPORT.md` |
 | 历史路线/选型存档 | `docs/archive/README.md`（EXECUTION-PLAN 等） |
 
@@ -47,6 +48,17 @@
    - **2026-12-05 例外**：容器化切换只改部署形态、未改代码，故未跑 `test`/`build`；后续代码变更仍必须走完整流程。详见 `docs/SERVER.md` §2/§5。
 10. **font-cloud 自动上线（2026-10-04 用户授权）**：`font-cloud-server/` 改动同步部署，**不再询问**。`powershell -File font-cloud-server/deploy/deploy.ps1` → 核对 `font-cloud-server` 的 `ExecMainStartTimestamp` 与 `/font-cloud`、`/api/subset`。与 firmware-server 共存（8788），勿抢 `/llms.txt`。详见 docs/SERVER.md §5.5。
 11. **烧录进度与 esptool tracing 纪律（2026-10-06「卡住到一半」教训）**：① esptool 的 `reportProgress(fileIndex, written, total)` 报的是**压缩后**字节（`compress:true`），整体进度的分母是**未压缩**总量——跨压缩必须走段内比例换算（`core/progress.ts` 的 `overallWritten`），且烧录结束必须 `clearProgress()`，否则进度条停在半途就是"卡住"的假象；② `new Transport(port, ...)` 第二参**必须 false**（tracing）：开启后每次读写都 hex dump 进 console 并往无界字符串累积，2MB 固件足以把主线程拖死。
+
+## 子模块：vendor/agent-assets（2026-12-05 加入）
+
+- **是什么**：个人 AI 资产目录（文档/约定/模板/工具），独立私有仓库 `OULIHONG1999/agent-assets`，
+  以 Git submodule 挂在本仓库 `vendor/agent-assets/`。智能体单链接入口 `https://<server>/assets/llms.txt`。
+- **私有仓库的坑**：`git clone` 后 `git submodule update --init` 会因**无权限**失败（私有）。
+  本机已有授权可正常用；换电脑/他人需先在 GitHub 接受仓库协作邀请，或改 submodule URL 为 SSH：
+  `git config submodule.vendor/agent-assets.url git@github.com:OULIHONG1999/agent-assets.git`。
+- **更新子模块**：`cd vendor/agent-assets && git pull` → 回到主仓库 `git add vendor/agent-assets && git commit`。
+- **不要改子模块里的东西再当主仓库改提交**——它有自己的仓库与提交链；改完推它自己的 origin，再在主仓库更新指针。
+- 详见 `docs/SERVER.md` §5.6 与子模块内 `README.md` / `DEVELOP.md`。
 
 ## 目录约定
 
