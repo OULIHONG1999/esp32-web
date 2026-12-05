@@ -2,7 +2,7 @@
 
 > 本文件是**活的进度总览**：每次有意义的推进后更新这里的「当前状态」「验收」「下一步」。
 > 新接手的 AI/工程师请先读本文，再读 `AGENTS.md`。
-> 最后更新：2026-12-05（**firmware-server 容器化** + **agent-assets 作为 submodule 纳入** `vendor/agent-assets/`；详见 changelog 与 `docs/SERVER.md` 2026-12-05 快照）；此前 2026-10-25（**balance_gateway 收编**进 `tools/balance_gateway/`）；再此前 2026-10-18（**文档拆分**：PROGRESS 瘦身为总分入口；历史/决策/结构拆入 `docs/progress/`——变更日志 `changelog.md`、关键决策与坑 `decisions.md`、代码结构 `structure.md`）
+> 最后更新：2026-12-05（**firmware-server 容器化** + **agent-assets 作为 submodule 纳入** `vendor/agent-assets/` + **域名 `qianbaii.cn` 上 Let's Encrypt 正式证书**；详见 changelog 与 `docs/SERVER.md` 2026-12-05 快照）；此前 2026-10-25（**balance_gateway 收编**进 `tools/balance_gateway/`）；再此前 2026-10-18（**文档拆分**：PROGRESS 瘦身为总分入口；历史/决策/结构拆入 `docs/progress/`——变更日志 `changelog.md`、关键决策与坑 `decisions.md`、代码结构 `structure.md`）
 
 ## 一句话
 
@@ -32,7 +32,7 @@
 11. `docs/archive/README.md` — 历史产出索引（EXECUTION-PLAN/PAGE-REDESIGN/IDF-ENV/实测报告等）
 12. 本文 — 进度总览（当前状态/验收/下一步）
 13. **`docs/progress/` — 工作记录分文档**：`changelog.md`（变更日志，只追加）· `decisions.md`（关键决策与坑 1–24）· `structure.md`（代码结构清单）· **`HANDOFF.md`（换电脑继续开发交接：clone/环境/本地重建清单/代理）**
-14. **`vendor/agent-assets/` — Git submodule（私有仓库）**：个人 AI 资产目录（文档/约定/模板/工具），独立仓库 `OULIHONG1999/agent-assets`；README 使用入口 / `DEVELOP.md` 开发手册 / 智能体单链接 `llms.txt`。私有子模块换机需授权，见 `AGENTS.md`「子模块」节
+14. **`vendor/agent-assets/` — Git submodule（私有仓库）**：个人 AI 资产目录（文档/约定/模板/工具），独立仓库 `OULIHONG1999/agent-assets`；README 使用入口 / `DEVELOP.md` 开发手册 / 智能体单链接 `https://qianbaii.cn/assets/llms.txt`（正式证书，免 `--insecure`）。私有子模块换机需授权，见 `AGENTS.md`「子模块」节
 
 ## 当前状态（任务面板同步）
 

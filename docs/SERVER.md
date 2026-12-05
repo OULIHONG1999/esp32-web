@@ -17,6 +17,7 @@
   本地浏览器 ──SSE /api/registry/stream ◀───────────────┤            └─▶ 挂载 /opt/.../server-data/（445M，零迁移）
                                                      ├─proxy──▶ python font-cloud :8788（字体子集化，共存）
                                                      └─proxy──▶ agent-assets :8766（/assets/ 前缀，个人 AI 资产目录）
+  智能体 ──https://qianbaii.cn/assets/llms.txt（LE 正式证书）──▶ 同一个 nginx 域名 443 server 块 ──┘
 ```
 
 **2026-12-05 变更**：firmware-server 从 systemd 切到 Docker（`~/fw-container/`），systemd 单元 `stop`+`disable`
@@ -136,12 +137,15 @@ docker run --rm --privileged --pid=host --net=host fw-container:test \
 | 服务 | `~/agent-assets-app/bin/assets_server.py`，Python 绑 `127.0.0.1:8766`，`--public-read`（读公开、写要 token） |
 | 真源 | `~/agent-assets.git`（裸仓库，3 条目/3 标签，自带 `.gitattributes`） |
 | 入口 | **`/assets/` 前缀** → proxy 去前缀到 8766；智能体说明书 `/assets/llms.txt`（免 token） |
-| nginx | `firmware-server.conf` 内插入 `/assets/` location，备份 `.conf.bak-before-agent-assets`；带 `X-Forwarded-Prefix /assets` 让服务端自描述注入正确 base |
+| nginx | `firmware-server.conf`（IP 443）内插入 `/assets/` location，备份 `.conf.bak-before-agent-assets`；域名 443 另在 `www.qianbaii.cn.conf` 追加 server 块，备份 `.conf.bak-before-letsencrypt`。两者都带 `X-Forwarded-Prefix /assets`，让服务端自描述注入正确 base |
+| HTTPS | **推荐 `https://qianbaii.cn/assets/llms.txt`**：Let's Encrypt 正式证书（`qianbaii.cn` + `www.qianbaii.cn`，到期 2027-03-05），HTTP-01 webroot `/www/wwwroot/www.qianbaii.cn`；certbot timer 自动续期 + deploy hook reload nginx，`certbot renew --dry-run` 通过。IP `https://175.178.156.231/...` 仍自签，仅回退 |
 | 不冲突 | firmware 保留 `/llms.txt`、`/docs/*.md`、`/api/*`；font-cloud 保留 `/font-cloud`、`/font-bench/`、`/api/fonts|subset|meta`；agent-assets 只用 `/assets/*` |
-| 客户端 | 本地 `C:\Users\17569\agent-assets`；公网自签证书需 `--insecure` |
+| 客户端 | 本地 `C:\Users\17569\agent-assets`；走域名**不需要** `--insecure`，只有 IP 回退入口自签才需要 |
 
 ⚠️ **维护纪律**：nginx 配置不在本仓库（在服务器 `/www/server/panel/vhost/nginx/`），改了要同步记到本文 §5.6。
 重载必须用宝塔那份：`/www/server/nginx/sbin/nginx -s reload -c /www/server/nginx/conf/nginx.conf`。
+证书续期默认走 certbot systemd timer（HTTP-01 用域名 80 的宝塔 well-known include），
+webroot 必须是 `/www/wwwroot/www.qianbaii.cn`；放 `/var/www/certbot` 会被 LE 判 404。
 
 **代码归属（2026-12-05 起）**：agent-assets 的**创作副本**是本仓库的 submodule `vendor/agent-assets/`
 （私有仓库 `OULIHONG1999/agent-assets`）；服务端代码部署在 `~/agent-assets-app/bin/`，真源 `~/agent-assets.git`。
@@ -152,7 +156,7 @@ docker run --rm --privileged --pid=host --net=host fw-container:test \
 
 | 项 | 状态 |
 |---|---|
-| 自签证书 | 浏览器点信任即可；严格 TLS 客户端走 **http:80 只读通道**。正式 LE 证书可选（需 DNS 子域如 `fw.panel.example.com`，不建议动现有域名站点证书）。agent-assets 客户端用 `--insecure` |
+| 自签证书 | **firmware IP 443 仍自签**：浏览器点信任即可；严格 TLS 客户端走 http:80 只读通道。域名 443 已上 Let's Encrypt 正式证书（见 §5.6），agent-assets 客户端走域名**无需** `--insecure`；IP 回退仍自签才需要 |
 | http:80 明文 | 只读文档/数据用；写请求（token）建议走 https |
 | 8787 直连外网 | 安全组仍放行（历史遗留，见 `docs/progress/plan-8787-port-lockdown.md` §10：已接受风险）；2026-12-05 容器化后端口映射仍为 `0.0.0.0:8787`，复查时确认 |
 | 容器与 systemd 并存 | systemd 单元已 disable 但配置保留；**切换期间不要同时启动两者**（抢 8787）。容器为当前生效方式 |

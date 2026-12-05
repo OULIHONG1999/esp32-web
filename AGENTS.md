@@ -52,7 +52,7 @@
 ## 子模块：vendor/agent-assets（2026-12-05 加入）
 
 - **是什么**：个人 AI 资产目录（文档/约定/模板/工具），独立私有仓库 `OULIHONG1999/agent-assets`，
-  以 Git submodule 挂在本仓库 `vendor/agent-assets/`。智能体单链接入口 `https://<server>/assets/llms.txt`。
+  以 Git submodule 挂在本仓库 `vendor/agent-assets/`。智能体单链接入口 **`https://qianbaii.cn/assets/llms.txt`**（Let's Encrypt 正式证书，免 `--insecure`；IP 入口自签仅回退）。
 - **私有仓库的坑**：`git clone` 后 `git submodule update --init` 会因**无权限**失败（私有）。
   本机已有授权可正常用；换电脑/他人需先在 GitHub 接受仓库协作邀请，或改 submodule URL 为 SSH：
   `git config submodule.vendor/agent-assets.url git@github.com:OULIHONG1999/agent-assets.git`。
