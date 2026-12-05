@@ -1,7 +1,9 @@
 # SERVER — 当前部署状态详解（快照）
 
-> 2026-09-29 快照 · 与通用手册 `DEPLOY.md` 互补：本文记录**这台服务器现在实际是什么样**
-> 变更后请同步更新本文（下次改动时）
+> **2026-12-05 快照**（容器化切换）· 与通用手册 `DEPLOY.md` 互补：本文记录**这台服务器现在实际是什么样**
+> 变更前记录：2026-09-29（初版）。变更后请同步更新本文（下次改动时）。
+> ⚠️ **2026-12-05 起 firmware-server 已由 systemd 改为 Docker 容器**——本文 §1/§2/§4/§5 已按容器口径改写；
+> `DEPLOY.md` 与 systemd 模板仍是历史方案（保留作回退参考），**不再是最新的部署方式**。
 
 ## 1. 拓扑总览
 
@@ -10,23 +12,30 @@
   publish once / CLI（明文 token 或 env）        firmware.example.com（域名 panel.example.com 亦解析到此）
         │ HTTPS POST /api/publish                     │
         ▼                                             ▼
-  跨网设备 AI ──http://IP（只读学习）──▶ nginx（宝塔） ──proxy──▶ node firmware-server :8787
-  本地浏览器 ──https://IP:443（自签）──▶                │            （systemd 常驻）
-  本地浏览器 ──SSE /api/registry/stream ◀───────────────┤            └─▶ server-data/（磁盘数据）
-                                                     └─proxy──▶ python font-cloud :8788（字体子集化，共存）
+  跨网设备 AI ──http://IP（只读学习）──▶ nginx（宝塔） ──proxy──▶ firmware-server 容器 :8787
+  本地浏览器 ──https://IP:443（自签）──▶                │            （Docker，restart:unless-stopped）
+  本地浏览器 ──SSE /api/registry/stream ◀───────────────┤            └─▶ 挂载 /opt/.../server-data/（445M，零迁移）
+                                                     ├─proxy──▶ python font-cloud :8788（字体子集化，共存）
+                                                     └─proxy──▶ agent-assets :8766（/assets/ 前缀，个人 AI 资产目录）
 ```
+
+**2026-12-05 变更**：firmware-server 从 systemd 切到 Docker（`~/fw-container/`），systemd 单元 `stop`+`disable`
+但**保留配置**，可秒回退。nginx 反代与端口（8787）均未变，浏览器/设备侧无感。
 
 ## 2. 服务器环境
 
 | 项 | 值 |
 |---|---|
 | OS | Ubuntu 22.04.4 LTS（x86_64），root 直管 |
-| Node | **v24.21.0**（NodeSource 安装） |
+| Node | **v24.21.0**（NodeSource 安装，宿主保留；容器内用 `node:24-slim`） |
 | 反代 | **宝塔 nginx**（`/www/server/nginx`，`nginx -s reload` 重载；apt 的 systemd nginx 未启用勿用） |
-| 应用 | systemd `firmware-server`（`Restart=always`，EnvironmentFile=`/etc/firmware-server.env`） |
-| 代码/数据 | `/opt/firmware-server/`：`server/` `dist/` `server-data/` |
-| 部署方式 | 本机 `Compress-Archive` 打 zip → `scp` 免密 → `unzip -o` → `systemctl restart firmware-server` |
+| 应用 | **Docker 容器 `firmware-server`**（`restart: unless-stopped`，`mem_limit: 512m`）；systemd 单元已 `stop`+`disable` 但保留 |
+| 代码 | `~/fw-container/`：`server/` + `dist/`（由 `Dockerfile` COPY 进镜像，版本固化）；镜像 `fw-container-firmware-server` |
+| 数据 | **零迁移**：`/opt/firmware-server/server-data/` 原路径直接挂进容器 `/data/server-data`（445M，root:root） |
+| token | 容器读 `~/fw-container/.env`（600/deploy，由原 `/etc/firmware-server.env` 复制） |
+| 部署方式 | 本机 `npm run build` → `scp -r server dist` → `cd ~/fw-container && docker compose up -d --build` |
 | SSH | 本机 `id_ed25519` 免密（密码认证曾异常，已弃用）；key 在 `~/.ssh/authorized_keys` |
+| root 操作 | `deploy` 在 `docker` 组 → `docker run --privileged --pid=host` + `nsenter -t 1 -m -u -n -i` 借 root（无免密 sudo） |
 
 ## 3. 访问通道
 
@@ -57,11 +66,11 @@ nginx 配置：`/www/server/panel/vhost/nginx/firmware-server.conf`（备份 `.c
 
 | 项 | 位置/说明 |
 |---|---|
-| 主 token（master） | **不落任何文档**——见服务器 `/etc/firmware-server.env` 的 `FIRMWARE_PUBLISH_TOKEN`，或向运维者索取（曾于 2026-09-29 公网泄露后**已轮换**，旧值作废） |
+| 主 token（master） | **不落任何文档**——2026-12-05 起见服务器 `~/fw-container/.env` 的 `FIRMWARE_PUBLISH_TOKEN`（600/deploy，容器从此处读；原 `/etc/firmware-server.env` 保留但服务已不读）；或向运维者索取（曾于 2026-09-29 公网泄露后**已轮换**，旧值作废） |
 | 工作 token（`wk_` 前缀） | 页面 🔑「生成」产生（用主 token 换），持久化 `server-data/tokens.json`——**交给 AI/发布设备用**，可随时撤销 |
 | 接口 | `POST/GET/DELETE /api/token`（**仅主 token** 鉴权）；写业务接口接受主或任一有效工作 token |
 | 页面配置 | 右上角 🔑：生成（输主 token 换 wk_）或手动设置本机（localStorage `fw.token`） |
-| 轮换 | 主 token：改 env → `systemctl restart firmware-server`（泄露时必须轮换）；工作 token：撤销即可，无需重启 |
+| 轮换 | 主 token：改 `~/fw-container/.env` → `cd ~/fw-container && docker compose up -d --force-recreate`（泄露时必须轮换）；工作 token：撤销即可，无需重启 |
 | 撤销示例 | `curl -X DELETE https://IP/api/token -H "Authorization: Bearer <主token>" -d '{"token":"wk_..."}'` |
 
 > ⚠️ 安全纪律：**任何 token 明文不得写入本仓库文档**（仓库文档会挂公网 `/docs/`）；秘密只存服务器 env 与本地安全位置。
@@ -69,22 +78,33 @@ nginx 配置：`/www/server/panel/vhost/nginx/firmware-server.conf`（备份 `.c
 ## 5. 数据与运维
 
 ```bash
-# 状态/日志
-systemctl status firmware-server
-journalctl -u firmware-server -f
-systemctl show firmware-server -p ExecMainStartTimestamp --value   # ⚠️ 部署后必查：时间戳没变=没加载新代码
+# ---- 容器状态/日志（2026-12-05 起）----
+docker ps --filter name=firmware-server
+docker logs firmware-server --tail 50
+docker inspect firmware-server --format '{{.State.StartedAt}} {{.HostConfig.RestartPolicy.Name}}'
+cd ~/fw-container && docker compose ps
 
-# 数据（全部状态在 server-data/：registry.json + projects/）
+# ---- 数据（全部状态在 server-data/：registry.json + projects/）----
 du -sh /opt/firmware-server/server-data
-tar czf /tmp/fw-data.tgz -C /opt/firmware-server server-data        # 备份
+tar czf /tmp/fw-data.tgz -C /opt/firmware-server server-data        # 备份（路径不变，零迁移）
 
-# registry 自愈（详见 DEPLOY §8：会丢 project 级 subscribed/retention，先备份）
-node server/rebuild.js
+# ---- registry 自愈（详见 DEPLOY §8：会丢 project 级 subscribed/retention，先备份）----
+# 容器内执行：docker exec -it firmware-server node /app/server/rebuild.js
 
-# 部署新版本（本机执行）
-# 1) npm run build   2) Compress-Archive server,dist,package.json → zip
-# 3) scp zip root@IP:/opt/firmware-server/   4) ssh: unzip -o + systemctl restart
-# 5) 核对 ExecMainStartTimestamp 已刷新 + curl 关键端点
+# ---- 部署新版本（2026-12-05 起，本机执行；替代旧 unzip+systemctl）----
+# 1) npm run build
+# 2) scp -r server dist deploy@IP:~/fw-container/
+# 3) ssh: cd ~/fw-container && docker compose up -d --build
+# 4) 核对：docker logs 无报错 + curl /api/status 的 revision/builtAt 已刷新 + 外网入口 bundle 名
+#
+# ⚠️ 旧流程（Compress-Archive zip → scp → unzip -o → systemctl restart）已废弃；
+#    systemd 单元仅作回退保留，见下方。
+
+# ---- 回退到 systemd（容器出问题时）----
+# nsenter 借 root（deploy 无免密 sudo，但在 docker 组）：
+docker run --rm --privileged --pid=host --net=host fw-container:test \
+  nsenter -t 1 -m -u -n -i sh -c 'systemctl start firmware-server && systemctl enable firmware-server'
+# 回退前先 docker compose down（释放 8787）
 ```
 
 **已实测的运维记录**：
@@ -108,12 +128,29 @@ node server/rebuild.js
 运维：`systemctl status font-cloud-server` · `journalctl -u font-cloud-server -f` ·
 `systemctl show font-cloud-server -p ExecMainStartTimestamp --value`（部署后必查）
 
+## 5.6 共存服务 agent-assets（2026-12-05 起）
+
+| 项 | 值 |
+|---|---|
+| 用途 | 个人 AI 资产目录（文档/约定/模板/工具的集中存放与迭代，零依赖标准库服务端 + Git 裸仓库版本管理） |
+| 服务 | `~/agent-assets-app/bin/assets_server.py`，Python 绑 `127.0.0.1:8766`，`--public-read`（读公开、写要 token） |
+| 真源 | `~/agent-assets.git`（裸仓库，3 条目/3 标签，自带 `.gitattributes`） |
+| 入口 | **`/assets/` 前缀** → proxy 去前缀到 8766；智能体说明书 `/assets/llms.txt`（免 token） |
+| nginx | `firmware-server.conf` 内插入 `/assets/` location，备份 `.conf.bak-before-agent-assets`；带 `X-Forwarded-Prefix /assets` 让服务端自描述注入正确 base |
+| 不冲突 | firmware 保留 `/llms.txt`、`/docs/*.md`、`/api/*`；font-cloud 保留 `/font-cloud`、`/font-bench/`、`/api/fonts|subset|meta`；agent-assets 只用 `/assets/*` |
+| 客户端 | 本地 `C:\Users\17569\agent-assets`；公网自签证书需 `--insecure` |
+
+⚠️ **维护纪律**：nginx 配置不在本仓库（在服务器 `/www/server/panel/vhost/nginx/`），改了要同步记到本文 §5.6。
+重载必须用宝塔那份：`/www/server/nginx/sbin/nginx -s reload -c /www/server/nginx/conf/nginx.conf`。
+
 ## 6. 已知限制与尾巴
 
 | 项 | 状态 |
 |---|---|
-| 自签证书 | 浏览器点信任即可；严格 TLS 客户端走 **http:80 只读通道**。正式 LE 证书可选（需 DNS 子域如 `fw.panel.example.com`，不建议动现有域名站点证书） |
+| 自签证书 | 浏览器点信任即可；严格 TLS 客户端走 **http:80 只读通道**。正式 LE 证书可选（需 DNS 子域如 `fw.panel.example.com`，不建议动现有域名站点证书）。agent-assets 客户端用 `--insecure` |
 | http:80 明文 | 只读文档/数据用；写请求（token）建议走 https |
+| 8787 直连外网 | 安全组仍放行（历史遗留，见 `docs/progress/plan-8787-port-lockdown.md` §10：已接受风险）；2026-12-05 容器化后端口映射仍为 `0.0.0.0:8787`，复查时确认 |
+| 容器与 systemd 并存 | systemd 单元已 disable 但配置保留；**切换期间不要同时启动两者**（抢 8787）。容器为当前生效方式 |
 | `--watch` 后台发布 | 本机 `Start-Process` 后台 fetch 失败（问题 20，前台 once 一直正常）——**发布暂用手动 once** |
 | 门2 挂起 | D4 启动日志核对 + console 切换（用户暂缓） |
 | rebuild 丢元数据 | project 级 subscribed/retention 需从备份恢复（§5） |
