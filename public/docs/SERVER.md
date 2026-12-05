@@ -143,6 +143,11 @@ docker run --rm --privileged --pid=host --net=host fw-container:test \
 ⚠️ **维护纪律**：nginx 配置不在本仓库（在服务器 `/www/server/panel/vhost/nginx/`），改了要同步记到本文 §5.6。
 重载必须用宝塔那份：`/www/server/nginx/sbin/nginx -s reload -c /www/server/nginx/conf/nginx.conf`。
 
+**代码归属（2026-12-05 起）**：agent-assets 的**创作副本**是本仓库的 submodule `vendor/agent-assets/`
+（私有仓库 `OULIHONG1999/agent-assets`）；服务端代码部署在 `~/agent-assets-app/bin/`，真源 `~/agent-assets.git`。
+两者独立：submodule 管创作与版本发布，服务器只跑服务端程序。详见 submodule 内 `DEVELOP.md` §4。
+> 私有 submodule 换机需 GitHub 授权；克隆/更新命令见根目录 `AGENTS.md`「子模块」节。
+
 ## 6. 已知限制与尾巴
 
 | 项 | 状态 |
