@@ -49,6 +49,8 @@
 10. **font-cloud 自动上线（2026-10-04 用户授权）**：`font-cloud-server/` 改动同步部署，**不再询问**。`powershell -File font-cloud-server/deploy/deploy.ps1` → 核对 `font-cloud-server` 的 `ExecMainStartTimestamp` 与 `/font-cloud`、`/api/subset`。与 firmware-server 共存（8788），勿抢 `/llms.txt`。详见 docs/SERVER.md §5.5。
 11. **烧录进度与 esptool tracing 纪律（2026-10-06「卡住到一半」教训）**：① esptool 的 `reportProgress(fileIndex, written, total)` 报的是**压缩后**字节（`compress:true`），整体进度的分母是**未压缩**总量——跨压缩必须走段内比例换算（`core/progress.ts` 的 `overallWritten`），且烧录结束必须 `clearProgress()`，否则进度条停在半途就是"卡住"的假象；② `new Transport(port, ...)` 第二参**必须 false**（tracing）：开启后每次读写都 hex dump 进 console 并往无界字符串累积，2MB 固件足以把主线程拖死。
 
+12. **新服务挂靠一律走 `sitectl`（2026-12-06）**：要在本机 nginx 上再挂一个新网站/新服务时，**不要手工重做那 8 步**（选端口→选前缀→写 compose→写 Dockerfile→改 nginx→reload→签证书→验收）。用资源库 `sitectl` 条目里的脚本（服务器 `~/sitectl.py`，软链 `~/bin/sitectl`）：`sitectl add <名> --prefix <前缀>` → 上传代码到 `~/sitectl/sites/<名>/` → `sitectl deploy <名>`；`sitectl doctor` 体检、`sitectl remove <名>` 摘除。幂等可重复执行。**关键坑：容器内服务必须监听 `0.0.0.0`**，听 `127.0.0.1` 会让 docker 端口映射整体失效（容器日志正常但宿主连不上）。详见 `docs/SERVER.md` §5.6 与资源库 `sitectl` 条目。
+
 ## 子模块：vendor/agent-assets（2026-12-05 加入）
 
 - **是什么**：个人 AI 资产目录（文档/约定/模板/工具），独立私有仓库 `OULIHONG1999/agent-assets`，
